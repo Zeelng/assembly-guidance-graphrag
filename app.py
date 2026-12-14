@@ -2,6 +2,9 @@ import os
 import sys
 import pandas as pd
 import streamlit as st
+from dotenv import load_dotenv
+
+load_dotenv(override=True)
 
 # Allow importing modules from src/
 sys.path.append(os.path.join(os.path.dirname(__file__), "src"))
@@ -51,10 +54,21 @@ st.caption(
     "with explainable ergonomic guardrails and human-in-the-loop override logging."
 )
 
-# --- Sidebar: Presets & Settings ---
+# --- Sidebar: Settings, Write Guard & Presets ---
 with st.sidebar:
     st.header("Settings")
     top_k = st.slider("Retrieved Graph Neighbors (Top-K)", min_value=3, max_value=10, value=5)
+
+    st.divider()
+    st.subheader("Write Access")
+    entered_pin = st.text_input("Author PIN (optional)", type="password")
+    expected_pin = os.environ.get("AUTHOR_PIN", "")
+    can_write_db = bool(expected_pin) and (entered_pin == expected_pin)
+
+    if can_write_db:
+        st.success("Live AuraDB write unlocked.")
+    else:
+        st.caption("Demo Mode: decisions stay in your browser session (read-only AuraDB).")
 
     st.divider()
     st.subheader("Quick Test Steps")
@@ -141,10 +155,14 @@ if "last_result" in st.session_state:
     # --- Human-in-the-Loop Override Panel ---
     st.divider()
     st.subheader("4. Human-in-the-Loop Author Decision")
-    st.caption(
-        "Approve the graph recommendation or override it with an ergonomic rationale. "
-        "Decisions are logged as (:AuthorDecision)-[:GROUNDED_IN]->(:Step) nodes in AuraDB."
-    )
+    if can_write_db:
+        st.caption(
+            "Live Mode: decisions are persisted as (:AuthorDecision)-[:GROUNDED_IN]->(:Step) nodes in AuraDB."
+        )
+    else:
+        st.caption(
+            "Demo Mode: test Approve/Override safely in your browser session without modifying the live AuraDB graph."
+        )
 
     col_a, col_b = st.columns(2)
     with col_a:
@@ -164,27 +182,55 @@ if "last_result" in st.session_state:
             placeholder="e.g., HMD lowers visibility for small screws; AR tracking unreliable on heatsink",
         )
 
-    if st.button("Save Decision to AuraDB", type="secondary"):
+    button_label = "Save Decision to AuraDB" if can_write_db else "Log Decision (Demo Mode)"
+    if st.button(button_label, type="secondary"):
         evidence_ids = [int(n["stepId"]) for n in res["evidence"]]
-        decision_id = advisor.log_human_decision(
-            step_text=res["queryStep"],
-            ai_display=rec["guidanceDisplay"],
-            final_display=final_display,
-            final_viz=final_viz,
-            decision_type=decision_type,
-            override_reason=override_reason.strip() or "No reason provided",
-            evidence_step_ids=evidence_ids,
-        )
-        st.success(f"Logged **{decision_type}** decision to AuraDB (Decision ID: `{decision_id}`).")
+        reason_text = override_reason.strip() or "No reason provided"
+
+        if can_write_db:
+            decision_id = advisor.log_human_decision(
+                step_text=res["queryStep"],
+                ai_display=rec["guidanceDisplay"],
+                final_display=final_display,
+                final_viz=final_viz,
+                decision_type=decision_type,
+                override_reason=reason_text,
+                evidence_step_ids=evidence_ids,
+            )
+            st.success(f"Persisted **{decision_type}** decision to AuraDB (Decision ID: `{decision_id}`).")
+        else:
+            st.session_state.setdefault("demo_decisions", []).insert(0, {
+                "timestamp": "Session (Demo)",
+                "decision": decision_type,
+                "aiDisplay": rec["guidanceDisplay"],
+                "finalDisplay": final_display,
+                "finalViz": final_viz,
+                "reason": reason_text,
+                "evidenceSteps": evidence_ids,
+                "stepSnippet": res["queryStep"][:70],
+            })
+            st.info(
+                f"Logged **{decision_type}** in Demo Mode (local browser session only). "
+                "Enter the Author PIN in the sidebar to persist to AuraDB."
+            )
 
 # --- Audit Log Viewer ---
 st.divider()
-st.subheader("Recent Author Decisions Logged in AuraDB")
+st.subheader("Recent Author Decisions (Session + AuraDB Audit Trail)")
 try:
     log_df = fetch_recent_decisions(advisor, limit=10)
-    if log_df.empty:
-        st.caption("No decisions logged yet. Analyze a step above and click 'Save Decision to AuraDB'.")
+    demo_df = pd.DataFrame(st.session_state.get("demo_decisions", []))
+
+    if not demo_df.empty and not log_df.empty:
+        combined_df = pd.concat([demo_df, log_df], ignore_index=True)
+    elif not demo_df.empty:
+        combined_df = demo_df
     else:
-        st.dataframe(log_df, use_container_width=True, hide_index=True)
+        combined_df = log_df
+
+    if combined_df.empty:
+        st.caption("No decisions logged yet. Analyze a step above and log a decision.")
+    else:
+        st.dataframe(combined_df, use_container_width=True, hide_index=True)
 except Exception as e:
     st.error(f"Could not fetch audit log: {e}")
