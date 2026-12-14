@@ -1,6 +1,6 @@
 # Assembly Guidance GraphRAG Advisor
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://your-app-name.streamlit.app)
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://ar-dwis-guidance-graphrag.streamlit.app/)
 
 **Live Interactive Demo:** [Launch Assembly Guidance GraphRAG Advisor](https://your-app-name.streamlit.app) *(Demo Mode is read-only by default; click any Quick Test Step in the sidebar to run live Neo4j AuraDB retrieval.)*
 
