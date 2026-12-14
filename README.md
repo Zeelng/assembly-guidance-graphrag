@@ -1,5 +1,9 @@
 # Assembly Guidance GraphRAG Advisor
 
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://your-app-name.streamlit.app)
+
+**Live Interactive Demo:** [Launch Assembly Guidance GraphRAG Advisor](https://your-app-name.streamlit.app) *(Demo Mode is read-only by default; click any Quick Test Step in the sidebar to run live Neo4j AuraDB retrieval.)*
+
 An ontology-grounded **GraphRAG** decision support system for High-Mix, Low-Volume (HMLV) manual assembly authoring, powered by **Neo4j AuraDB** and **Streamlit** with empirical ergonomic guardrails and a closed-loop **Human-in-the-Loop** override audit trail.
 
 ---
