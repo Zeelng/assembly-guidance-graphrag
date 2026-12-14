@@ -1,0 +1,8 @@
+# Secrets & credentials
+.env
+Neo4j-*-Created-*.txt
+
+# Python virtual environment & cache
+venv/
+__pycache__/
+*.pyc
